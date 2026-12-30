@@ -1,0 +1,15 @@
+{
+  "domain": "ac_transit",
+  "name": "AC Transit",
+  "after_dependencies": ["frontend"],
+  "codeowners": ["@parvez"],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/parvez/ac_transit",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/parvez/ac_transit/issues",
+  "requirements": ["gtfs-realtime-bindings==2.0.0"],
+  "single_config_entry": true,
+  "version": "0.2.1"
+}

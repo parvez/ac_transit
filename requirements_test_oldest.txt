@@ -1,0 +1,8 @@
+# Oldest Home Assistant the integration supports (2025.10.0, as in hacs.json).
+pytest-homeassistant-custom-component==0.13.285
+gtfs-realtime-bindings==2.0.0
+# Home Assistant 2025.10 installs 6.32.0. This is the same series with a security
+# fix, for something the integration does not use (CVE in json_format).
+protobuf==6.33.5
+# Home Assistant 2025.10's DNS library (aiodns 3.5) breaks with pycares 5.
+pycares==4.11.0

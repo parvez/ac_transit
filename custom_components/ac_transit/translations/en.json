@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "AC Transit's data is free but needs a token. [Register for one]({register_url}), then paste it here. After this, add your stops.",
+        "data": { "token": "Token" },
+        "data_description": { "token": "The API token AC Transit gave you." }
+      },
+      "reauth_confirm": {
+        "title": "AC Transit refused the token",
+        "description": "Enter a token that works. You can get one [from AC Transit]({register_url}).",
+        "data": { "token": "Token" },
+        "data_description": { "token": "The API token AC Transit gave you." }
+      },
+      "reconfigure": {
+        "description": "Enter the new token. You can get one [from AC Transit]({register_url}).",
+        "data": { "token": "Token" },
+        "data_description": { "token": "The API token AC Transit gave you." }
+      }
+    },
+    "error": {
+      "invalid_auth": "AC Transit refused this token.",
+      "cannot_connect": "Couldn't reach AC Transit. Try again in a moment."
+    },
+    "abort": {
+      "reauth_successful": "The new token works.",
+      "reconfigure_successful": "The token was changed."
+    }
+  },
+  "config_subentries": {
+    "stop": {
+      "entry_type": "Stop",
+      "initiate_flow": { "user": "Add stop" },
+      "step": {
+        "user": {
+          "title": "Add a stop",
+          "description": "Checking the stop can take up to a minute, because the whole timetable is read.",
+          "data": { "stop": "Stop number" },
+          "data_description": { "stop": "The 5-digit number on the bus stop sign, for example 50001." }
+        },
+        "route": {
+          "title": "{stop}",
+          "data": { "route": "Route" },
+          "data_description": { "route": "Which buses to show." }
+        }
+      },
+      "error": {
+        "unknown_stop": "AC Transit's timetable has no stop with this number.",
+        "no_buses": "No bus can be boarded at this stop. Try the stop across the street.",
+        "invalid_auth": "AC Transit refused the token. Change it under AC Transit's menu first.",
+        "cannot_connect": "Couldn't read AC Transit's timetable. Try again in a moment."
+      },
+      "abort": {
+        "already_configured": "You already follow this route at this stop.",
+        "not_loaded": "AC Transit isn't running. Fix or enable it first, then add the stop."
+      }
+    }
+  },
+  "entity": {
+    "sensor": { "next_bus": { "name": "Next bus" } }
+  }
+}
