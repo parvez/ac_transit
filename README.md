@@ -48,7 +48,7 @@ If the form doesn't go through, turn off ad and privacy blockers for that page a
 
 [![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=parvez&repository=ac_transit&category=integration)
 
-1. Use the button above. Or in HACS, open the menu (⋮) > **Custom repositories** and add `https://github.com/parvez/ac_transit` as an **Integration**.
+1. Use the button above. Or open HACS and search for **AC Transit**.
 2. Download **AC Transit** and restart Home Assistant.
 
 <details>
