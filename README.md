@@ -1,6 +1,8 @@
 # AC Transit for Home Assistant
 
-**Know when to leave. See your next 5 buses, the 2 you just missed, and where they are on a live map.**
+**Alameda County's AC Transit buses, live on your wall. Stop checking your phone and know when to leave.**
+
+See your next 5 buses, the 2 you just missed, and where they are on a live map.
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/parvez/ac_transit/tests.yaml?branch=main&label=tests)](https://github.com/parvez/ac_transit/actions/workflows/tests.yaml)
 [![Home Assistant 2025.10 or later](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-blue)](#what-you-need)
@@ -13,15 +15,31 @@
 
 *All pictures here use an invented route, and the map background is an illustration. Yours shows real streets.*
 
-For buses in Alameda and Contra Costa counties, in the San Francisco Bay Area.
+Made for people who ride **AC Transit** in Alameda County, in places like Oakland, Berkeley, Alameda, Hayward and Fremont. It works for AC Transit stops in Contra Costa County too, such as Richmond. Other agencies, such as BART and Wheels, aren't included.
 
-- **Live times.** Each bus says if it's live, late, early, canceled or only from the timetable.
-- **Live map.** Watch the buses on your routes come to your stop.
-- **The bus you just missed.** The previous 2 buses, with the time they left. So you know if it's gone or just late.
-- **Ready-made cards.** They find your stops by themselves and follow your light or dark theme.
+## Why you'll like it
+
+- **Your bus at a glance.** Put it on a kitchen tablet or a screen by the door. Everyone at home can see it.
+- **Your home tells you when to go.** Get a message, flash a light or play an announcement before the bus comes.
+- **Did I just miss it?** See the previous 2 buses and when they left, so you know if yours is gone or just late.
+- **Watch it come.** Live buses on your routes move across the map to your stop.
+- **Honest times.** Each bus says if it's live, late, early, canceled or only from the timetable.
 - **Works when live times don't.** The timetable takes over, with holidays included when AC Transit publishes them.
-- **Made for automations.** Get a message when it's time to go.
-- **Private.** It talks only to AC Transit. No other account, no tracking.
+- **Ready-made cards.** They find your stops by themselves and follow your light or dark theme.
+- **Private.** It talks only to AC Transit. No ads, no tracking.
+
+## Why not just use the app?
+
+[AC Transit's own app](https://www.actransit.org/app) is good when you're out. At home, this is better:
+
+| | A phone app | This, in Home Assistant |
+| --- | --- | --- |
+| **Checking the bus** | Pick up your phone and open the app | Look at the screen on your wall |
+| **Who can see it** | Whoever has the phone | Everyone at home |
+| **Time to leave** | A notification on your phone | Phone messages, lights, speakers, or anything else in Home Assistant |
+| **Your dashboard** | Buses only | Buses next to your weather, calendar and lights |
+
+Keep the app for planning trips, paying fares and riding around town. This doesn't do those.
 
 This is an unofficial project. It isn't made, supported or endorsed by AC Transit.
 
