@@ -47,7 +47,7 @@ This is an unofficial project. It isn't made, supported or endorsed by AC Transi
 
 - Home Assistant 2025.10 or later. The integration's icon needs 2026.3 or later.
 - A free API token from AC Transit. Step 1 shows how to get one.
-- The number of your stop. It's the 5-digit number on the bus stop sign. Each side of the street has its own.
+- Your stop's street, or the 5-digit number on its sign.
 
 ## Set it up
 
@@ -66,11 +66,11 @@ If the form doesn't go through, turn off ad and privacy blockers for that page a
 
 [![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=parvez&repository=ac_transit&category=integration)
 
-1. Open HACS and search for **AC Transit**, or use the button above.
+1. In Home Assistant 2026.11 or later, go to **Settings > Marketplace** and search for **AC Transit**. In older versions, search for it in HACS. Or use the button above.
 2. Download **AC Transit** and restart Home Assistant.
 
 <details>
-<summary>Without HACS</summary>
+<summary>Without the Marketplace or HACS</summary>
 
 Copy `custom_components/ac_transit` into the `custom_components` folder of your configuration, then restart Home Assistant.
 
@@ -84,9 +84,19 @@ Go to **Settings > Devices & services > Add integration**, search for **AC Trans
 
 ### 4. Add your stops
 
-On the AC Transit page, choose **Add stop** and enter the stop's number. Then pick a route, or all of them. Checking a stop can take up to a minute.
+On the AC Transit page, choose **Add stop** and type one of these:
 
-<img alt="The form that asks for the stop number" src="https://raw.githubusercontent.com/parvez/ac_transit/main/docs/images/setup-stop.png" width="480">
+- **A street or place**, such as `main oak`. A part of the name is enough, in any order.
+- **The stop's number**, from the bus stop sign.
+- **Nothing**, to see the stops near your home.
+
+<img alt="The form that asks for a street, a place or the stop's number" src="https://raw.githubusercontent.com/parvez/ac_transit/main/docs/images/setup-stop.png" width="480">
+
+Pick your stop from the list. Each side of the street is its own stop, so check where the buses go. If you typed a number, there's no list.
+
+<img alt="The stops that were found, each with its number, routes and where they go" src="https://raw.githubusercontent.com/parvez/ac_transit/main/docs/images/setup-pick.png" width="480">
+
+Then pick a route, or all of them. A search can take up to a minute.
 
 <img alt="The form that asks which route to show" src="https://raw.githubusercontent.com/parvez/ac_transit/main/docs/images/setup-route.png" width="480">
 
@@ -210,6 +220,7 @@ actions:
 | --- | --- |
 | "AC Transit refused this token" | Check that you copied all of it. You can change it later under **AC Transit > ⋮ > Reconfigure**. |
 | "No stop with this number" | Use the number on the sign, not the route's number. |
+| "No stop found" | Type less, such as only the start of the street's name. Stops are named after streets and places, not cities. |
 | "No bus can be boarded at this stop" | It's the end of the line. Use the stop where the bus starts its way back. |
 | Everything says "scheduled" | Normal at night, and for buses that are far off. If it stays that way when a bus is close, send the diagnostics. |
 | No buses on the map | A bus appears when its trip starts. |

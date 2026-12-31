@@ -33,10 +33,15 @@
       "initiate_flow": { "user": "Add stop" },
       "step": {
         "user": {
-          "title": "Add a stop",
-          "description": "Checking the stop can take up to a minute, because the whole timetable is read.",
-          "data": { "stop": "Stop number" },
-          "data_description": { "stop": "The 5-digit number on the bus stop sign, for example 50001." }
+          "title": "Find your stop",
+          "description": "Type a street, a place or the stop's number. Or leave it empty to see the stops near your home. This can take up to a minute, because the whole timetable is read.",
+          "data": { "stop": "Street, place or stop number" },
+          "data_description": { "stop": "For example: Main Oak, City College, or 50001. The number is on the bus stop sign." }
+        },
+        "pick": {
+          "title": "Pick your stop",
+          "description": "Each side of the street is its own stop, so check where the buses go. The list shows up to 20 stops. If yours isn't here, search again with both streets.",
+          "data": { "stop": "Stop" }
         },
         "route": {
           "title": "{stop}",
@@ -46,6 +51,8 @@
       },
       "error": {
         "unknown_stop": "AC Transit's timetable has no stop with this number.",
+        "no_match": "No stop found. Try only a part of the street's name, or the cross street.",
+        "none_nearby": "There's no AC Transit stop near your home. Type a street, a place or the stop's number.",
         "no_buses": "No bus can be boarded at this stop. Try the stop across the street.",
         "invalid_auth": "AC Transit refused the token. Change it under AC Transit's menu first.",
         "cannot_connect": "Couldn't read AC Transit's timetable. Try again in a moment."

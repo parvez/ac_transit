@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 import csv
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 import io
+from math import cos, hypot, radians
 from pathlib import Path
+import re
 import zipfile
 import zlib
 from zoneinfo import ZoneInfo
@@ -16,6 +19,44 @@ DEFAULT_TIME_ZONE = "America/Los_Angeles"
 # Unpacked, the real files are a small part of this. More means a broken or
 # hostile file that would use up the disk or memory.
 MAX_UNPACKED_SIZE = 2 * 1024**3
+# How many stops a search returns, and how many it looks at to find them: some
+# can't be boarded.
+MAX_FOUND = 20
+MAX_CHECKED = 100
+# How far from home a stop may be when nothing was searched for.
+NEARBY_KM = 3
+# Words that many stops have or that aren't on signs. They only decide which of
+# two matches comes first.
+_COMMON_WORDS = {
+    "avenue": "av",
+    "ave": "av",
+    "av": "av",
+    "street": "st",
+    "st": "st",
+    "boulevard": "blvd",
+    "blvd": "blvd",
+    "road": "rd",
+    "rd": "rd",
+    "drive": "dr",
+    "dr": "dr",
+    "lane": "ln",
+    "ln": "ln",
+    "court": "ct",
+    "ct": "ct",
+    "place": "pl",
+    "pl": "pl",
+    "parkway": "pkwy",
+    "pkwy": "pkwy",
+    "way": "way",
+    "and": "",
+    "at": "",
+    "the": "",
+    "near": "",
+    "stop": "",
+    "point": "",
+    "bay": "bay",
+    "key": "key",
+}
 _WEEKDAYS = (
     "monday",
     "tuesday",
@@ -109,11 +150,33 @@ class Timetable:
 
 def read_timetable(path: Path, numbers: Collection[str]) -> Timetable:
     """Read what the file says about the stops with these numbers. Blocking."""
+    with _opened(path) as archive:
+        return _read(archive, numbers)
+
+
+def search_stops(path: Path, query: str, home: tuple[float, float]) -> list[Stop]:
+    """Return the stops that fit a street or place, the best first. Blocking.
+
+    Without a query, they're the ones near home. Stops that can't be boarded
+    are left out.
+    """
+    with _opened(path) as archive:
+        numbers = _find_numbers(archive, query, home)[:MAX_CHECKED]
+        if not numbers:
+            return []
+        stops = _read(archive, numbers).stops
+    found = [stops[number] for number in numbers if stops[number].visits]
+    return found[:MAX_FOUND]
+
+
+@contextmanager
+def _opened(path: Path) -> Iterator[zipfile.ZipFile]:
+    """Open the file, and raise TimetableError for anything wrong with it."""
     try:
         with zipfile.ZipFile(path) as archive:
             if sum(item.file_size for item in archive.infolist()) > MAX_UNPACKED_SIZE:
                 raise ValueError("too big when unpacked")
-            return _read(archive, numbers)
+            yield archive
     except (
         OSError,
         EOFError,
@@ -128,6 +191,66 @@ def read_timetable(path: Path, numbers: Collection[str]) -> Timetable:
         csv.Error,
     ) as err:
         raise TimetableError(f"Can't read the timetable: {err!r}") from err
+
+
+def _find_numbers(
+    archive: zipfile.ZipFile, query: str, home: tuple[float, float]
+) -> list[str]:
+    """Return the numbers of the stops that fit a search, the best first."""
+    typed = _words(query)
+    common = {_COMMON_WORDS[word] for word in typed if word in _COMMON_WORDS} - {""}
+    # Without any other word, as in "Bay St", the common ones have to do.
+    wanted = {word for word in typed if word not in _COMMON_WORDS} or common
+    if query.strip() and not wanted:
+        return []
+    ranked = []
+    for stop_id, code, name, latitude, longitude in _stop_rows(archive):
+        away = _kilometers(home, latitude, longitude)
+        if not wanted:
+            if away <= NEARBY_KM:
+                ranked.append((0, 0, 0, away, name, code or stop_id))
+            continue
+        words = _words(name)
+        scores = [
+            max(_score(word, other) for other in words) for word in wanted if words
+        ]
+        hits = sum(score > 0 for score in scores)
+        if hits:
+            shared = len(common & {_COMMON_WORDS.get(word) for word in words})
+            ranked.append((-hits, -sum(scores), -shared, away, name, code or stop_id))
+    ranked.sort()
+    if ranked and ranked[0][0] == -len(wanted):
+        ranked = [item for item in ranked if item[0] == ranked[0][0]]
+    return list(dict.fromkeys(item[-1] for item in ranked))
+
+
+def _words(text: str) -> list[str]:
+    """Return the words of a name, with 14 for 14th and MLK for the long name."""
+    words = re.findall(r"[^\W_]+", text.casefold())
+    words = [re.sub(r"^(\d+)(st|nd|rd|th)$", r"\1", word) for word in words]
+    if {"martin", "luther", "king"}.issubset(words):
+        words.append("mlk")
+    return words
+
+
+def _score(wanted: str, word: str) -> int:
+    """Return how well a word fits: 3 for the same, 0 for not at all."""
+    if word == wanted:
+        return 3
+    # One letter is the name of a bay, not a part of a word.
+    if len(wanted) == 1:
+        return 0
+    if word.startswith(wanted):
+        return 2
+    return int(len(wanted) > 2 and wanted in word)
+
+
+def _kilometers(home: tuple[float, float], latitude: str, longitude: str) -> float:
+    if not (latitude and longitude):
+        return float("inf")
+    north = float(latitude) - home[0]
+    east = (float(longitude) - home[1]) * cos(radians(home[0]))
+    return hypot(north, east) * 111.2
 
 
 def _read(archive: zipfile.ZipFile, numbers: Collection[str]) -> Timetable:
@@ -205,16 +328,7 @@ def _read_stops(
     names: dict[str, str] = {}
     found: dict[str, Stop] = {}
     by_code: set[str] = set()
-    for stop_id, code, name, latitude, longitude in _rows(
-        archive,
-        "stops.txt",
-        "stop_id",
-        "stop_code?",
-        "stop_name",
-        "stop_lat?",
-        "stop_lon?",
-    ):
-        name = _stop_name(name)
+    for stop_id, code, name, latitude, longitude in _stop_rows(archive):
         names[stop_id] = name
         place = (float(latitude), float(longitude)) if latitude and longitude else ()
         # The number on the sign is the code. Some files only have the ID.
@@ -224,6 +338,22 @@ def _read_stops(
         elif stop_id in numbers and stop_id not in by_code:
             found[stop_id] = Stop(stop_id, name, frozenset({stop_id}), *place)
     return found, names
+
+
+def _stop_rows(
+    archive: zipfile.ZipFile,
+) -> Iterator[tuple[str, str, str, str, str]]:
+    """Yield the ID, code, name, latitude and longitude of every stop."""
+    for stop_id, code, name, latitude, longitude in _rows(
+        archive,
+        "stops.txt",
+        "stop_id",
+        "stop_code?",
+        "stop_name",
+        "stop_lat?",
+        "stop_lon?",
+    ):
+        yield stop_id, code, _stop_name(name), latitude, longitude
 
 
 def _read_services(archive: zipfile.ZipFile) -> dict[str, Service]:

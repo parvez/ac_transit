@@ -42,7 +42,7 @@ from .live import (
     read_trip_updates,
     read_vehicles,
 )
-from .timetable import Stop, Timetable, TimetableError, read_timetable
+from .timetable import Stop, Timetable, TimetableError, read_timetable, search_stops
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,6 +152,15 @@ class ACTransitCoordinator(DataUpdateCoordinator[dict[str, StopData]]):
             await self._async_refresh_file()
             timetable = await self._async_read_file([number])
         return timetable.stops.get(number)
+
+    async def async_search_stops(self, query: str) -> list[Stop]:
+        """Return the stops for a street or place, or the ones near home."""
+        config = self.hass.config
+        async with self._file_lock:
+            await self._async_refresh_file()
+            return await self.hass.async_add_executor_job(
+                search_stops, self._path, query, (config.latitude, config.longitude)
+            )
 
     async def _async_update_data(self) -> dict[str, StopData]:
         if not self.trackers:
