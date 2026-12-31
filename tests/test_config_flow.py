@@ -15,7 +15,7 @@ from custom_components.ac_transit.api import CHECK_PATH, TIMETABLE_PATH
 from custom_components.ac_transit.const import CONF_ROUTE, CONF_STOP, DOMAIN
 
 from .conftest import SENSOR, TOKEN, FakeService, setup_entry
-from .feeds import zipped
+from .feeds import more_stops, zipped
 
 
 @pytest.fixture
@@ -106,6 +106,9 @@ async def test_add_stop(
     [
         ("12345", {CONF_STOP: "unknown_stop"}),
         ("50005", {CONF_STOP: "no_buses"}),
+        ("nowhere", {CONF_STOP: "no_match"}),
+        # The test home isn't near any stop.
+        (" ", {CONF_STOP: "none_nearby"}),
     ],
 )
 async def test_wrong_stop(
@@ -118,6 +121,67 @@ async def test_wrong_stop(
     """A stop that can't be used is explained."""
     await setup_entry(hass, empty_entry)
     assert (await _add(hass, empty_entry, stop))["errors"] == errors
+
+
+async def test_find_stop(
+    hass: HomeAssistant, empty_entry: MockConfigEntry, service: FakeService
+) -> None:
+    """A stop is found by its streets, picked from a list, and added."""
+    service.answer(TIMETABLE_PATH, content=zipped(more_stops()))
+    await setup_entry(hass, empty_entry)
+    hass.config.latitude, hass.config.longitude = 37.8089, -122.2781
+    result = await _add(hass, empty_entry, "main oak")
+    assert result["step_id"] == "pick"
+    options = result["data_schema"].schema[CONF_STOP].config["options"]
+    assert [(option["value"], option["label"]) for option in options] == [
+        ("50001", "Main St & Oak Av (50001): 12 → City College, 99 → Airport"),
+        ("50002", "Main St & Oak Way (50002): 99 → Airport"),
+        ("again", "Search again"),
+    ]
+
+    # Another search, this time by number.
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_STOP: "again"}
+    )
+    assert result["step_id"] == "user"
+    assert not result["errors"]
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_STOP: "50002"}
+    )
+    assert result["step_id"] == "route"
+
+    result = await _add(hass, empty_entry, "main oak")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_STOP: "50002"}
+    )
+    assert result["step_id"] == "route"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_ROUTE: "99"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "99 · Main St & Oak Way"
+    assert result["data"] == {CONF_STOP: "50002", CONF_ROUTE: "99"}
+
+
+async def test_find_nearby(
+    hass: HomeAssistant, empty_entry: MockConfigEntry, service: FakeService
+) -> None:
+    """An empty box finds the stops near home."""
+    service.answer(TIMETABLE_PATH, content=zipped(more_stops()))
+    await setup_entry(hass, empty_entry)
+    hass.config.latitude, hass.config.longitude = 37.8089, -122.2781
+    result = await hass.config_entries.subentries.async_init(
+        (empty_entry.entry_id, "stop"), context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "pick"
+    options = result["data_schema"].schema[CONF_STOP].config["options"]
+    assert [option["value"] for option in options] == [
+        "50001",
+        "50002",
+        "51000",
+        "again",
+    ]
 
 
 @pytest.mark.parametrize(

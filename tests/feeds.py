@@ -66,6 +66,24 @@ def files() -> dict[str, str]:
     }
 
 
+def more_stops() -> dict[str, str]:
+    """Return the timetable with stops that are easy to mix up."""
+    content = files()
+    content["stops.txt"] += (
+        "2002,50002,Main St:Oak Way,37.8090,-122.2780\n"
+        "2003,50003,City College-Key C,37.7465,-122.1225\n"
+        "2004,50004,City College-Key D,37.7466,-122.1226\n"
+        "2006,50006,San Oakes Av:14th St,37.7000,-122.1000\n"
+        "2007,50007,6th St:Martin Luther King Jr Way,37.7100,-122.1100\n"
+    )
+    content["trips.txt"] += "99R,WK,R1,Airport\n"
+    content["stop_times.txt"] += "".join(
+        f"R1,13:{number}0:00,13:{number}0:00,{stop},{number},0\n"
+        for number, stop in enumerate((2002, 2003, 2004, 2006, 2007, 1000), 1)
+    )
+    return content
+
+
 def zipped(content: dict[str, str] | None = None) -> bytes:
     """Return the timetable as a zip file."""
     target = io.BytesIO()

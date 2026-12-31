@@ -36,6 +36,7 @@ from .timetable import Stop, TimetableError
 _LOGGER = logging.getLogger(__name__)
 
 ALL_ROUTES = "all"
+SEARCH_AGAIN = "again"
 REGISTER_URL = "https://api.actransit.org/transit"
 
 TOKEN_SCHEMA = vol.Schema(
@@ -136,37 +137,78 @@ class StopFlow(ConfigSubentryFlow):
     """Adds a stop."""
 
     _stop: Stop
+    _found: dict[str, Stop]
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Ask for the stop's number."""
+        """Ask for a street, a place or the stop's number."""
         entry = self._get_entry()
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
-            number = user_input[CONF_STOP].strip().lstrip("#")
+            query = user_input.get(CONF_STOP, "").strip().lstrip("#").strip()
+            # A shorter number is a street, such as 14th St.
+            is_number = query.isdecimal() and len(query) > 3
             try:
-                stop = await entry.runtime_data.async_find_stop(number)
+                if is_number:
+                    stop = await entry.runtime_data.async_find_stop(query)
+                else:
+                    found = await entry.runtime_data.async_search_stops(query)
             except ApiAuthError:
                 errors["base"] = "invalid_auth"
             except (ApiError, TimetableError) as err:
-                _LOGGER.warning("Couldn't look up stop %s: %s", number, err)
+                _LOGGER.warning("Couldn't look up stop %s: %s", query, err)
                 errors["base"] = "cannot_connect"
             else:
-                if stop is None:
+                if not is_number:
+                    if found:
+                        self._found = {stop.number: stop for stop in found}
+                        return await self.async_step_pick()
+                    errors[CONF_STOP] = "no_match" if query else "none_nearby"
+                elif stop is None:
                     errors[CONF_STOP] = "unknown_stop"
                 elif not stop.visits:
                     errors[CONF_STOP] = "no_buses"
                 else:
                     self._stop = stop
                     return await self.async_step_route()
-        schema = vol.Schema({vol.Required(CONF_STOP): TextSelector()})
+        schema = vol.Schema({vol.Optional(CONF_STOP): TextSelector()})
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
+        )
+
+    async def async_step_pick(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Ask which of the stops that were found it is."""
+        if user_input is not None:
+            if user_input[CONF_STOP] == SEARCH_AGAIN:
+                return await self.async_step_user()
+            self._stop = self._found[user_input[CONF_STOP]]
+            return await self.async_step_route()
+        options = [
+            SelectOptionDict(
+                value=stop.number,
+                label=f"{stop.name} ({stop.number}): {', '.join(_routes(stop).values())}",
+            )
+            for stop in self._found.values()
+        ]
+        options.append(SelectOptionDict(value=SEARCH_AGAIN, label="Search again"))
+        return self.async_show_form(
+            step_id="pick",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_STOP): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, mode=SelectSelectorMode.LIST
+                        )
+                    )
+                }
+            ),
         )
 
     async def async_step_route(
@@ -174,7 +216,6 @@ class StopFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Ask which route to follow."""
         stop = self._stop
-        directions = stop.directions()
         if user_input is not None:
             choice = user_input[CONF_ROUTE]
             unique_id = f"{stop.number}_{choice}"
@@ -190,10 +231,8 @@ class StopFlow(ConfigSubentryFlow):
                 unique_id=unique_id,
             )
         options = [
-            SelectOptionDict(
-                value=route, label=f"{route} → {' / '.join(filter(None, served))}"
-            )
-            for route, served in directions.items()
+            SelectOptionDict(value=route, label=label)
+            for route, label in _routes(stop).items()
         ]
         if len(options) > 1:
             options.append(SelectOptionDict(value=ALL_ROUTES, label="All routes"))
@@ -212,3 +251,11 @@ class StopFlow(ConfigSubentryFlow):
             ),
             description_placeholders={"stop": stop.name},
         )
+
+
+def _routes(stop: Stop) -> dict[str, str]:
+    """Return a stop's routes, each with where it goes."""
+    return {
+        route: f"{route} → {' / '.join(filter(None, served))}"
+        for route, served in stop.directions().items()
+    }
